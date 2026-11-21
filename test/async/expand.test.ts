@@ -227,6 +227,184 @@ describe('async expand', () => {
   });
 
   describe('square brackets', () => {
+    it('should preserve mixed values in big.list[1..2]', async () => {
+      const data = { big: { list: ['before', null, { foo: 'selected' }, 'after'] } };
+      assert.deepEqual(await expand(data, 'big.list[1..2]'), [null, { foo: 'selected' }]);
+    });
+
+    it('should retain a missing property between matching values in big.list[1..2].foo', async () => {
+      const data = { big: { list: [{ foo: 'before' }, {}, { foo: 'selected' }, { foo: 'after' }] } };
+      assert.deepEqual(await expand(data, 'big.list[1..2].foo'), [undefined, 'selected']);
+    });
+
+    it('should retain undefined for null and primitive entries in big.list[1..2].foo', async () => {
+      const data = { big: { list: [{ foo: 'before' }, null, 42, { foo: 'after' }] } };
+      assert.deepEqual(await expand(data, 'big.list[1..2].foo'), [undefined, undefined]);
+    });
+
+    it('should preserve positions for mixed shapes in big.list[*].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            { foo: { bar: 'first' } },
+            {},
+            null,
+            undefined,
+            42,
+            { foo: null },
+            { foo: {} },
+            { foo: 'text' },
+            { foo: { bar: 'last' } }
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*].foo.bar'), [
+        'first', undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'last'
+      ]);
+    });
+
+    it('should preserve positions for non-arrays and short arrays in big.list[*][1].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [null, { foo: { bar: 'first' } }],
+            null,
+            undefined,
+            {},
+            42,
+            [],
+            [{ foo: { bar: 'wrong index' } }],
+            [null, { foo: { bar: 'last' } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1].foo.bar'), [
+        'first', undefined, undefined, undefined, undefined, undefined, undefined, 'last'
+      ]);
+    });
+
+    it('should preserve positions for mixed selected shapes in big.list[*][1].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [null, { foo: { bar: 'first' } }],
+            [null, {}],
+            [null, null],
+            [null, undefined],
+            [null, 42],
+            [null, { foo: null }],
+            [null, { foo: {} }],
+            [null, { foo: false }],
+            [null, { foo: { bar: 'last' } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1].foo.bar'), [
+        'first', undefined, undefined, undefined, undefined, undefined, undefined, undefined, 'last'
+      ]);
+    });
+
+    it('should preserve falsy leaf values in big.list[*][1].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [null, { foo: { bar: 0 } }],
+            [null, { foo: { bar: false } }],
+            [null, { foo: { bar: '' } }],
+            [null, { foo: { bar: null } }],
+            [null, { foo: { bar: undefined } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1].foo.bar'), [0, false, '', null, undefined]);
+    });
+
+    it('should preserve nested positions for mixed selected shapes in big.list[*][1..2].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [null, { foo: { bar: 'first' } }, {}],
+            [null, null, { foo: { bar: 'second' } }],
+            [null, 42, undefined],
+            [null, { foo: null }, { foo: {} }],
+            [null, { foo: 'text' }, { foo: { bar: 'last' } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1..2].foo.bar'), [
+        ['first', undefined],
+        [undefined, 'second'],
+        [undefined, undefined],
+        [undefined, undefined],
+        [undefined, 'last']
+      ]);
+    });
+
+    it('should preserve falsy leaf values in big.list[*][1..2].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [null, { foo: { bar: 0 } }, { foo: { bar: false } }],
+            [null, { foo: { bar: '' } }, { foo: { bar: null } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1..2].foo.bar'), [
+        [0, false],
+        ['', null]
+      ]);
+    });
+
+    it('should expand big.list[1..2]', async () => {
+      const data = { big: { list: ['a', 'b', 'c', 'd'] } };
+      assert.deepEqual(await expand(data, 'big.list[1..2]'), ['b', 'c']);
+    });
+
+    it('should expand big.list[1..2].foo', async () => {
+      const data = { big: { list: [{ foo: 'a' }, { foo: 'b' }, { foo: 'c' }, { foo: 'd' }] } };
+      assert.deepEqual(await expand(data, 'big.list[1..2].foo'), ['b', 'c']);
+    });
+
+    it('should expand big.list[*].foo.bar', async () => {
+      const data = { big: { list: [{ foo: { bar: 'a' } }, { foo: { bar: 'b' } }, { foo: { bar: 'c' } }] } };
+      assert.deepEqual(await expand(data, 'big.list[*].foo.bar'), ['a', 'b', 'c']);
+    });
+
+    it('should expand big.list[*][1].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [{ foo: { bar: 'a' } }, { foo: { bar: 'b' } }, { foo: { bar: 'c' } }],
+            [{ foo: { bar: 'd' } }, { foo: { bar: 'e' } }, { foo: { bar: 'f' } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1].foo.bar'), ['b', 'e']);
+    });
+
+    it('should expand big.list[*][1..2].foo.bar', async () => {
+      const data = {
+        big: {
+          list: [
+            [{ foo: { bar: 'a' } }, { foo: { bar: 'b' } }, { foo: { bar: 'c' } }, { foo: { bar: 'd' } }],
+            [{ foo: { bar: 'e' } }, { foo: { bar: 'f' } }, { foo: { bar: 'g' } }, { foo: { bar: 'h' } }]
+          ]
+        }
+      };
+
+      assert.deepEqual(await expand(data, 'big.list[*][1..2].foo.bar'), [
+        ['b', 'c'],
+        ['f', 'g']
+      ]);
+    });
+
     it('should expand foo["bar"]', async () => {
       assert.equal(await expand({ foo: { bar: 'correct' } }, 'foo["bar"]'), 'correct');
     });
