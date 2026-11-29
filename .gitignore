@@ -27,6 +27,9 @@ vendor
 # AI
 .chat
 .smith
+.agents
 .automations
 *.generated*
 *.updated*
+codemap.md
+AGENTS.md

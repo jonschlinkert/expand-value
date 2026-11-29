@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { prune } from './support/prune';
 import { parse } from '~/parse';
+import { prune } from './support/prune';
 
 describe('parse', () => {
   it('should get a node', () => {

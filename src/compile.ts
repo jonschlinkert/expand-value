@@ -1,5 +1,6 @@
 import { isObject, isSafeKey, unquote } from '~/utils';
 import { evaluate } from '~/expression';
+import { createFilter } from '~/filter';
 import { expand } from '~/expand';
 import * as helpers from '~/helpers';
 
@@ -102,7 +103,7 @@ export const compile = (ast: Node, data: Record<string, unknown> = {}, options: 
 
         if (structure.hasSpace) {
           try {
-            const text = (structure.text ??= inner.map(n => n.value).join(''));
+            const text = structure.text ??= inner.map(n => n.value).join('');
             resolveNode({ type: 'ident', value: evaluate(text, data) });
             return;
           } catch {}
@@ -258,37 +259,24 @@ export const compile = (ast: Node, data: Record<string, unknown> = {}, options: 
       return;
     }
 
-    const inner = node.type === 'bracket' ? node.nodes.slice(1, -1) : [];
-    const wildcard = inner.length === 1 && inner[0].type === 'wildcard';
-    const range =
-      inner.length === 3 &&
-      inner[1].type === 'range' &&
-      ['integer', 'number'].includes(inner[0].type) &&
-      ['integer', 'number'].includes(inner[2].type);
+    const filter = createFilter(node, options);
 
     const apply = (value, depth) => {
       if (depth > 0) {
         return Array.isArray(value) ? value.map(item => apply(item, depth - 1)) : undefined;
       }
 
-      if (wildcard || range) {
-        if (value == null || (wildcard && !Array.isArray(value))) {
-          return undefined;
+      if (filter) {
+        const selection = filter(value);
+        if (!selection) return undefined;
+
+        for (const index of selection.indices) {
+          const raw = value[index];
+          const item = options.resolve ? resolveValue(value, index, raw) : raw;
+          selection.collect(item, index, selection.matches(item));
         }
 
-        const start = wildcard ? 0 : Number(inner[0].value);
-        const end = wildcard ? value.length - 1 : Number(inner[2].value);
-        const selected = new Array(Math.max(0, end - start + 1));
-        const target = Object(value);
-
-        for (let i = start; i <= end; i++) {
-          if (i in target) {
-            const raw = value[i];
-            selected[i - start] = options.resolve ? resolveValue(value, i, raw) : raw;
-          }
-        }
-
-        return selected;
+        return selection.selected;
       }
 
       context = value;
@@ -299,7 +287,7 @@ export const compile = (ast: Node, data: Record<string, unknown> = {}, options: 
 
     context = apply(context, selectionDepth);
 
-    if (wildcard || range) {
+    if (filter) {
       selectionDepth++;
     }
   };

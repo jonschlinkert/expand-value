@@ -1,5 +1,6 @@
 import { isObject, isSafeKey, unquote } from '~/utils';
 import { evaluate } from '~/expression';
+import { createFilter } from '~/filter';
 import { expand } from '~/async/expand';
 import * as helpers from '~/helpers';
 
@@ -274,13 +275,7 @@ export const compile = async (
       return;
     }
 
-    const inner = node.type === 'bracket' ? node.nodes.slice(1, -1) : [];
-    const wildcard = inner.length === 1 && inner[0].type === 'wildcard';
-    const range =
-      inner.length === 3 &&
-      inner[1].type === 'range' &&
-      ['integer', 'number'].includes(inner[0].type) &&
-      ['integer', 'number'].includes(inner[2].type);
+    const filter = createFilter(node, options, true);
 
     const apply = async (value, depth) => {
       value = await value;
@@ -301,23 +296,17 @@ export const compile = async (
         return selected;
       }
 
-      if (wildcard || range) {
-        if (value == null || (wildcard && !Array.isArray(value))) {
-          return undefined;
+      if (filter) {
+        const selection = filter(value);
+        if (!selection) return undefined;
+
+        for (const index of selection.indices) {
+          const raw = await value[index];
+          const item = options.resolve ? await resolveValue(value, index, raw) : raw;
+          selection.collect(item, index, await selection.matches(item));
         }
 
-        const start = wildcard ? 0 : Number(inner[0].value);
-        const end = wildcard ? value.length - 1 : Number(inner[2].value);
-        const selected = new Array(Math.max(0, end - start + 1));
-        const target = Object(value);
-
-        for (let i = start; i <= end; i++) {
-          if (i in target) {
-            selected[i - start] = options.resolve ? await resolveValue(value, i, await value[i]) : await value[i];
-          }
-        }
-
-        return selected;
+        return selection.selected;
       }
 
       context = value;
@@ -328,7 +317,7 @@ export const compile = async (
 
     context = await apply(context, selectionDepth);
 
-    if (wildcard || range) {
+    if (filter) {
       selectionDepth++;
     }
   };

@@ -6,7 +6,7 @@ import * as utils from './utils';
 
 const QUOTED_STRING = /^(['"`])((?:\\.|(?!\1)[\s\S])*?)(\1)/;
 const IDENT_DOT = /^([a-zA-Z_][-a-zA-Z0-9_.]*(?<!\.))/;
-const IDENT = /^([a-zA-Z_$][a-zA-Z0-9_$-]*(?<!-))/;
+const IDENT = /^([a-zA-Z_$][a-zA-Z0-9_$-]*(?<![$-]))/;
 const NUMBER = /^(-?[0-9]+(?:\.[0-9]+)?|-?Infinity|NaN)/;
 const RANGE = /^\.\.(?=[0-9a-z])/i;
 const SYMBOL = /^Symbol\((.*?)\)/;
@@ -161,7 +161,22 @@ export const parse = (input = '', options: ParseOptions = {}) => {
       push(new Node(token));
 
       if (block.type === 'bracket') {
-        pop();
+        const popped = pop();
+        const children = popped.nodes.slice(1, -1);
+
+        if (children.length === 3 && /^[*^$]?=/.test(children[1].value) && children[2].type === 'quoted') {
+          const equal = children[1].value;
+
+          popped.type = 'selector';
+          popped.selector = {
+            key: children[0].value,
+            value: JSON.parse(children[2].value)
+          };
+
+          if (equal[0] === '^' || equal[0] === '$' || equal[0] === '*') {
+            popped.selector.modifier = equal[0];
+          }
+        }
       }
       return;
     }
@@ -196,6 +211,11 @@ export const parse = (input = '', options: ParseOptions = {}) => {
     }
 
     if (block.type === 'bracket' && (token = scan(/^\*(?=\])/, 'wildcard'))) {
+      push(new Node(token));
+      return;
+    }
+
+    if (block.type === 'bracket' && block.nodes.length === 2 && (token = scan(/^[*^$]=/, 'text'))) {
       push(new Node(token));
       return;
     }
