@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-03
+
+### Added
+
+- Filter arrays by string properties using case-sensitive exact (`[name="Mary"]`), prefix (`[name^="Ma"]`), suffix (`[name$="ry"]`), and substring (`[name*="ar"]`) matches.
+- Apply a trailing path to each match. For example, `users[name="Mary"].email` returns matching email addresses in array order, or `[]` when no users match.
+- Use the same selectors with the async API, which awaits promise-backed property values before comparing them.
+
+### Changed
+
+- **Breaking change.** With the default separator, `parse('price$')` now returns an identifier token `price` followed by a text token `$`. In 5.1.0, it returned a single identifier token `price$`.
+- `parse()` now represents property selectors as `selector` nodes. Code that inspects the syntax tree can read the key, value, and optional modifier from `node.selector`.
+
 ## [5.1.0] - 2026-11-08
 
 Add wildcard traversal, negative array indexes, and verb tooling.
