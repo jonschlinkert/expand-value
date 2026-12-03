@@ -42,6 +42,25 @@ describe('expand', () => {
       assert.equal(expand(data, 'foo.bar'), 'correct');
     });
 
+    describe('Map entry callback paths', () => {
+      const group = { name: 'produce' };
+      const inventory = new Map([['asparagus', { type: 'vegetables', group }]]);
+      const [entry] = inventory;
+      const data = { $: { value: entry } };
+
+      it('reads the entry key through $.value[0]', () => {
+        assert.equal(expand(data, '$.value[0]'), 'asparagus');
+      });
+
+      it('reads the entry type through $.value[1].type', () => {
+        assert.equal(expand(data, '$.value[1].type'), 'vegetables');
+      });
+
+      it('returns the original group object through $.value[1].group', () => {
+        assert.equal(expand(data, '$.value[1].group'), group);
+      });
+    });
+
     it('should get values from an object exposing a get function', () => {
       const data = {
         get(key) {
